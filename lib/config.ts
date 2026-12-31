@@ -32,6 +32,8 @@ export const config = {
     region: process.env.S3_REGION || "auto",
     accessKeyId: process.env.S3_ACCESS_KEY_ID || undefined,
     secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || undefined,
+    /** Single-bucket mode: nodes become prefixes nodes/<node-id>/ inside it. */
+    bucket: process.env.S3_BUCKET || "",
     buckets: {
       "node-a": process.env.S3_BUCKET_A || "",
       "node-b": process.env.S3_BUCKET_B || "",

@@ -87,18 +87,22 @@ class S3Driver implements StorageDriver {
   }
 
   private bucket(node: NodeId): string {
-    const bucket = config.s3.buckets[node];
+    const bucket = config.s3.buckets[node] || config.s3.bucket;
     if (!bucket) {
       throw new Error(
         `STORAGE_DRIVER=s3 but no bucket configured for ${node} ` +
-          `(set S3_BUCKET_${node.slice(-1).toUpperCase()})`,
+          `(set S3_BUCKET, or S3_BUCKET_${node.slice(-1).toUpperCase()} per node)`,
       );
     }
     return bucket;
   }
 
-  private key(hash: string): string {
-    return `chunks/${hash}`;
+  private key(node: NodeId, hash: string): string {
+    // Per-node buckets keep chunks/<hash>; a single shared bucket namespaces
+    // each node under its own prefix so replicas stay distinct objects.
+    return config.s3.buckets[node]
+      ? `chunks/${hash}`
+      : `nodes/${node}/chunks/${hash}`;
   }
 
   async put(node: NodeId, hash: string, bytes: Buffer): Promise<void> {
@@ -107,7 +111,7 @@ class S3Driver implements StorageDriver {
     await client.send(
       new PutObjectCommand({
         Bucket: this.bucket(node),
-        Key: this.key(hash),
+        Key: this.key(node, hash),
         Body: bytes,
       }),
     );
@@ -120,7 +124,7 @@ class S3Driver implements StorageDriver {
       const res = await client.send(
         new GetObjectCommand({
           Bucket: this.bucket(node),
-          Key: this.key(hash),
+          Key: this.key(node, hash),
         }),
       );
       if (!res.Body) return null;
@@ -136,7 +140,7 @@ class S3Driver implements StorageDriver {
     await client.send(
       new DeleteObjectCommand({
         Bucket: this.bucket(node),
-        Key: this.key(hash),
+        Key: this.key(node, hash),
       }),
     );
   }
@@ -148,7 +152,7 @@ class S3Driver implements StorageDriver {
       await client.send(
         new HeadObjectCommand({
           Bucket: this.bucket(node),
-          Key: this.key(hash),
+          Key: this.key(node, hash),
         }),
       );
       return true;

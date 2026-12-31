@@ -92,7 +92,8 @@ export function publicUser(user: User) {
     id: user.id,
     email: user.email,
     name: user.name,
-    quotaBytes: user.quotaBytes,
+    // Raising QUOTA_BYTES raises existing accounts too, not just new ones.
+    quotaBytes: Math.max(user.quotaBytes, config.quotaBytes),
     usedBytes: user.usedBytes,
   };
 }

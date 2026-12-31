@@ -107,7 +107,7 @@ export async function initUpload(user: User, input: InitInput) {
     if (!existing) {
       const owner = db.users.find((u) => u.id === user.id);
       if (!owner) throw new ServiceError("user not found", 404);
-      if (owner.usedBytes + size > owner.quotaBytes) {
+      if (owner.usedBytes + size > Math.max(owner.quotaBytes, config.quotaBytes)) {
         throw new ServiceError("storage quota exceeded", 413);
       }
       existing = {
@@ -284,7 +284,7 @@ export async function tryComplete(user: User, fileId: string) {
     if (rec.status === "READY") return rec;
     const owner = db.users.find((u) => u.id === user.id);
     if (!owner) throw new ServiceError("user not found", 404);
-    if (owner.usedBytes + rec.size > owner.quotaBytes) {
+    if (owner.usedBytes + rec.size > Math.max(owner.quotaBytes, config.quotaBytes)) {
       rec.status = "FAILED";
       rec.updatedAt = new Date().toISOString();
       throw new ServiceError("storage quota exceeded", 413);
