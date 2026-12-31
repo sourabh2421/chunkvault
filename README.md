@@ -1,5 +1,9 @@
 # ChunkVault — Distributed File Storage System
 
+**Live demo:** https://chunkvault-six.vercel.app (demo deployment — data lives in
+temporary storage and may reset; run locally or plug in the S3/R2 driver for
+persistence)
+
 A distributed file storage system built from scratch with Next.js + TypeScript:
 files are split into content-addressed chunks, deduplicated by hash, placed on
 storage nodes by consistent hashing, replicated, and automatically repaired
