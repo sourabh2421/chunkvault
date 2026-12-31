@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { config, NODE_IDS, type NodeId } from "./config";
+import { blobEnabled, blobGet, blobPut } from "./blobstore";
 
 /**
  * Metadata store — the "DynamoDB" of this system.
@@ -87,16 +88,32 @@ const dbPath = () => path.join(config.dataDir, "db.json");
 let cache: Db | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 
+const BLOB_DB_PATH = "meta/db.json";
+
+function normalize(parsed: Partial<Db>): Db {
+  const db = { ...emptyDb(), ...parsed };
+  for (const n of NODE_IDS) {
+    if (typeof db.nodeState[n] !== "boolean") db.nodeState[n] = true;
+  }
+  return db;
+}
+
 async function load(): Promise<Db> {
+  if (blobEnabled()) {
+    // Shared store: always read fresh (no per-instance cache), otherwise an
+    // instance that started before a write would never see that write.
+    const raw = await blobGet(BLOB_DB_PATH);
+    if (!raw) return emptyDb();
+    try {
+      return normalize(JSON.parse(raw.toString("utf8")) as Db);
+    } catch {
+      return emptyDb();
+    }
+  }
   if (cache) return cache;
   try {
     const raw = await fs.readFile(dbPath(), "utf8");
-    const parsed = JSON.parse(raw) as Db;
-    // Tolerate older/partial files.
-    cache = { ...emptyDb(), ...parsed };
-    for (const n of NODE_IDS) {
-      if (typeof cache.nodeState[n] !== "boolean") cache.nodeState[n] = true;
-    }
+    cache = normalize(JSON.parse(raw) as Db);
   } catch {
     cache = emptyDb();
   }
@@ -104,6 +121,10 @@ async function load(): Promise<Db> {
 }
 
 async function persist(db: Db): Promise<void> {
+  if (blobEnabled()) {
+    await blobPut(BLOB_DB_PATH, JSON.stringify(db), "application/json");
+    return;
+  }
   await fs.mkdir(config.dataDir, { recursive: true });
   const tmp = `${dbPath()}.tmp-${process.pid}`;
   await fs.writeFile(tmp, JSON.stringify(db, null, 2), "utf8");

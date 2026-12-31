@@ -10,7 +10,7 @@ import {
   type User,
 } from "./db";
 import { HASH_RE, placeChunk, sha256Hex } from "./ring";
-import { storage } from "./storage";
+import { storage, storageDriverName } from "./storage";
 
 /**
  * Core ChunkVault logic, shared by the API routes.
@@ -498,7 +498,7 @@ export async function healthReport() {
       (c) => c.liveReplicas < config.replicationFactor,
     );
     return {
-      driver: config.storageDriver,
+      driver: storageDriverName(),
       replicationFactor: config.replicationFactor,
       nodes,
       totalChunks: db.chunks.length,

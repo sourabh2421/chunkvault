@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { config, type NodeId } from "./config";
+import { blobDelete, blobEnabled, blobExists, blobGet, blobPut } from "./blobstore";
 
 /**
  * Storage-node driver: the "S3" of this system.
@@ -157,11 +158,49 @@ class S3Driver implements StorageDriver {
   }
 }
 
+/**
+ * Vercel Blob driver: each node is a prefix in one private Blob store
+ * (nodes/<node-id>/<hash>). Used automatically when a Blob store is
+ * connected to the deployment, so chunk bytes are shared across serverless
+ * instances and survive redeploys — local disk on Vercel does neither.
+ */
+class BlobDriver implements StorageDriver {
+  private key(node: NodeId, hash: string): string {
+    return `nodes/${node}/${hash}`;
+  }
+
+  async put(node: NodeId, hash: string, bytes: Buffer): Promise<void> {
+    await blobPut(this.key(node, hash), bytes);
+  }
+
+  async get(node: NodeId, hash: string): Promise<Buffer | null> {
+    return blobGet(this.key(node, hash));
+  }
+
+  async delete(node: NodeId, hash: string): Promise<void> {
+    await blobDelete(this.key(node, hash));
+  }
+
+  async exists(node: NodeId, hash: string): Promise<boolean> {
+    return blobExists(this.key(node, hash));
+  }
+}
+
 let driver: StorageDriver | null = null;
 
 export function storage(): StorageDriver {
   if (!driver) {
-    driver = config.storageDriver === "s3" ? new S3Driver() : new LocalDriver();
+    driver =
+      config.storageDriver === "s3"
+        ? new S3Driver()
+        : blobEnabled()
+          ? new BlobDriver()
+          : new LocalDriver();
   }
   return driver;
+}
+
+export function storageDriverName(): string {
+  if (config.storageDriver === "s3") return "s3";
+  return blobEnabled() ? "vercel-blob" : "local";
 }

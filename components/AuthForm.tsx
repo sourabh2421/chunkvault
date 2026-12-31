@@ -1,11 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export default function AuthForm({ mode }: { mode: "login" | "register" }) {
-  const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -26,8 +24,10 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "something went wrong");
-      router.push("/dashboard");
-      router.refresh();
+      // Hard navigation, not router.push: the dashboard is server-rendered
+      // from the session cookie, and a soft transition can reuse a cached
+      // unauthenticated render and bounce straight back to /login.
+      window.location.assign("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "something went wrong");
     } finally {
